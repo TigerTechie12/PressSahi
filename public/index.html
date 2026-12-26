@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PressSahi · IVR tester</title><link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.mjs"></script></head>
+<body>
+<header><nav><div class="brand"><span class="logo"><i></i><i></i><i></i><i></i></span>Press<span>Sahi</span></div>
+<button class="quiet" id="how">How it works <b>↗</b></button></nav></header>
+<main>
+<div class="top"><div><div class="over">IVR TEST LAB</div><h1>Phone menu tester</h1>
+<p>Catch wrong key instructions before your callers do.</p></div>
+<button id="report" class="secondary"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg> Export report</button></div>
+<div class="grid">
+<section>
+<div class="row"><h2>Voice menu</h2><div class="switch" role="group" aria-label="Menu language"><button id="hi" aria-pressed="true">Hindi</button><button id="en" aria-pressed="false">English</button></div></div>
+<div class="player">
+<div class="row"><div class="tag"><span class="dot"></span>SARVAM · BULBUL V4 FLASH</div><span id="clip"></span></div>
+<div id="prompt"></div>
+<div class="controls"><button id="play"><span>▶</span> Generate voice</button><div id="wave" aria-hidden="true"></div><a id="save" hidden download="presssahi.wav">WAV ↓</a></div>
+<audio id="audio"></audio>
+<div id="message" role="status"></div>
+</div>
+<div class="row"><h3>Announced keys</h3><button class="quiet" id="reset">↺ Reset example</button></div>
+<div id="fields"></div>
+</section>
+<section>
+<div class="row"><h2>Routing check</h2><span class="badge">Script only</span></div>
+<div class="score"><div><strong id="score"></strong><span> routes correct</span></div><div id="segments"></div></div>
+<div class="routes"><div class="path headings"><span>Caller wants</span><span>Key</span><span>Reaches</span><span></span></div><div id="checks"></div></div>
+<div id="finding" aria-live="polite"><strong id="title"></strong><p id="detail"></p></div>
+<button id="fix">Correct script &amp; retest →</button>
+</section>
+</div>
+<footer><span>Sample switchboard</span><div><b>1</b> Refunds</div><div><b>2</b> Technical support</div><div><b>3</b> Sales</div></footer>
+<p class="note">The Hindi example starts with a planted error. Checks compare the script with the simulated switchboard. Listen to verify the audio.</p>
+</main>
+<dialog id="guide"><form method="dialog"><div class="row"><h2>How it works</h2><button class="secondary">Close</button></div>
+<p><b>1. Compare the scripts.</b> Hindi and English use the same three destinations. Change an announced key to simulate a mistake.</p>
+<p><b>2. Hear the prompt.</b> Add your key to the local <code>.env</code> file. Generate voice sends the displayed script to Sarvam and uses credits. Replaying an unchanged prompt uses the server’s in-memory cache.</p>
+<p><b>3. Check the route.</b> Each caller presses the scripted key. The fixed switchboard determines where they land. No real calls are made. The checker does not transcribe the audio.</p>
+<p><b>4. Correct and retest.</b> Generate the updated audio separately. Export includes both current scripts, routing results and any current synthesis metadata.</p>
+</form></dialog></body></html>
