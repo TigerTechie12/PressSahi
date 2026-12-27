@@ -5,6 +5,7 @@ const menus = structuredClone(examples);
 let lang = 'hi';
 const audio = $('audio');
 const clips = new Map();
+const corrections = [];
 let pending;
 let audioURL;
 let configured = false;
@@ -79,7 +80,13 @@ for (const code of Object.keys(menus)) $(code).onclick = () => {
   if (lang !== code) { lang = code; render(); }
 };
 $('reset').onclick = () => { menus[lang] = [...examples[lang]]; render(); };
-$('fix').onclick = () => { menus[lang] = current().checks.map(c => c.expectedKey); render(); };
+$('fix').onclick = () => {
+  const before = current();
+  if (before.passed === before.checks.length) return;
+  menus[lang] = before.checks.map(check => check.expectedKey);
+  corrections.push({ timestamp: new Date().toISOString(), before, after: current() });
+  render();
+};
 $('how').onclick = () => $('guide').showModal();
 
 $('play').onclick = async () => {
@@ -120,7 +127,8 @@ $('report').onclick = () => {
     return { ...test, synthesis: clip ? { model: clip.model, createdAt: clip.createdAt } : null };
   });
   const report = { project: 'PressSahi', timestamp: new Date().toISOString(),
-    scope: 'Simulated routing from scripted keys. Hindi starts with a seeded error. Audio quality is not verified.', results };
+    scope: 'Simulated routing from scripted keys. Hindi starts with a seeded error. Audio quality is not verified.',
+    results, corrections };
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
   link.download = 'presssahi-report.json';
