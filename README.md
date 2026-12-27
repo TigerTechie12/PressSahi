@@ -38,7 +38,9 @@ Open [the local app](http://127.0.0.1:4173). If it is already running, just relo
 node --test
 ```
 
-Six offline tests cover all 54 menu combinations, bad input, missing credentials, simulated provider responses, audio caching and error handling.
+Offline tests cover all 54 menu combinations, bad input, missing credentials, simulated provider responses, audio caching and transcription retries.
+
+After generating a menu WAV, select **Transcribe recording** to send that exact clip to Saaras v4. Compare the returned text with the menu while listening. Export report includes the transcript and recording ID. Changing an announced key selects a different script. The routing score continues to use the scripted keys.
 
 ```powershell
 node checkpoint.mjs

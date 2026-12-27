@@ -1,3 +1,6 @@
+#transcribe[hidden],#transcript[hidden]{display:none}
+#transcribe{margin-top:10px;color:#32196f}
+#transcript{margin-top:6px;font-size:14px;overflow-wrap:anywhere}
 *{box-sizing:border-box}body{margin:0;background:#f7f8fc;color:#171732;font:15px/1.5 "Segoe UI",Arial,sans-serif;--purple:#5930ce;--line:#e3e4ef;--muted:#656880}
 header{background:white;border-bottom:1px solid var(--line)}nav,main{width:min(1100px,92%);margin:auto}
 nav,.row,.top,footer,.controls,.brand,label{display:flex;align-items:center;justify-content:space-between;gap:12px}

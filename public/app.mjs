@@ -29,6 +29,8 @@ routes.forEach((intent, i) => {
 });
 
 function resetAudio() {
+  $('transcribe').hidden = true;
+  $('transcript').hidden = true;
   pending?.abort();
   pending = null;
   audio.pause();
@@ -55,7 +57,39 @@ function loadClip(clip) {
   $('clip').textContent = clip.cached ? 'Cached WAV' : 'Generated WAV';
   $('play').textContent = '▶ Play voice';
   message('Synthesized by ' + clip.model + ' · ' + new Date(clip.createdAt).toLocaleTimeString());
+  showTranscript(clip);
 }
+
+function showTranscript(clip) {
+  $('transcribe').hidden = Boolean(clip.transcript);
+  $('transcribe').disabled = Boolean(clip.transcribing);
+  const status = $('transcript');
+  status.hidden = false;
+  status.textContent = clip.transcript ? 'Saaras transcript · ' + clip.transcript.text :
+    clip.transcribing ? 'Transcribing recording…' : clip.transcriptionError || 'Transcription uses Sarvam credits.';
+}
+
+$('transcribe').onclick = async () => {
+  const clip = clips.get(current().prompt);
+  if (!clip || clip.transcribing || clip.transcript) return;
+  clip.transcribing = true;
+  showTranscript(clip);
+  try {
+    const response = await fetch('/api/transcript', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang, keys: menus[lang], clipId: clip.id })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Transcription failed.');
+    if (result.clipId !== clip.id) throw new Error('Recording changed. Retry transcription.');
+    clip.transcript = result;
+  } catch (error) {
+    clip.transcriptionError = error.message;
+  } finally {
+    clip.transcribing = false;
+    if (clips.get(current().prompt) === clip) showTranscript(clip);
+  }
+};
 
 function render() {
   resetAudio();
@@ -124,7 +158,8 @@ $('report').onclick = () => {
   const results = Object.entries(menus).map(([code, keys]) => {
     const test = audit(code, keys);
     const clip = clips.get(test.prompt);
-    return { ...test, synthesis: clip ? { model: clip.model, createdAt: clip.createdAt } : null };
+    return { ...test, synthesis: clip ? { model: clip.model, createdAt: clip.createdAt, clipId: clip.id } : null,
+      transcription: clip?.transcript || null };
   });
   const report = { project: 'PressSahi', timestamp: new Date().toISOString(),
     scope: 'Simulated routing from scripted keys. Hindi starts with a seeded error. Audio quality is not verified.',

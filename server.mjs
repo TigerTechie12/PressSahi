@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,24 @@ const assets = new Map([
 ]);
 const model = 'bulbul:v4-flash';
 const endpoint = 'https://api.sarvam.ai/text-to-speech';
+
+async function transcribeClip(clip, key, request) {
+  const form = new FormData();
+  form.set('file', new Blob([Buffer.from(clip.wav, 'base64')], { type: 'audio/wav' }), 'menu.wav');
+  form.set('language_code', languages[clip.lang]);
+  form.set('model', 'saaras:v4');
+  form.set('mode', 'transcribe');
+  const response = await request('https://api.sarvam.ai/speech-to-text', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+    headers: { 'api-subscription-key': key }, body: form
+  });
+  if (!response.ok) return { error: 'Sarvam transcription returned HTTP ' + response.status + '. You can retry this recording.' };
+  const data = await response.json();
+  if (typeof data.transcript !== 'string' || !data.transcript.trim()) {
+    return { error: 'No speech was recognized. Listen to the recording or retry.' };
+  }
+  return { clipId: clip.id, model: 'saaras:v4', text: data.transcript.trim() };
+}
 
 export function localKey() {
   if (process.env.SARVAM_API_KEY?.trim()) return process.env.SARVAM_API_KEY.trim();
@@ -21,6 +40,7 @@ export function localKey() {
 export function buildServer({ getKey = localKey, request = fetch } = {}) {
   // There are only 54 possible scripts. Replays of the same script cost no credits.
   const audio = new Map();
+  const transcripts = new WeakMap();
   return createServer(async (req, res) => {
     const send = (code, body, type = 'application/json') => {
       res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store',
@@ -44,7 +64,7 @@ export function buildServer({ getKey = localKey, request = fetch } = {}) {
       if (req.method === 'GET' && req.url === '/api/status') {
         return send(200, { configured: Boolean(getKey()), model });
       }
-      if (req.method !== 'POST' || req.url !== '/api/voice') return fail(404, 'Not found.');
+      if (req.method !== 'POST' || !['/api/voice', '/api/transcript'].includes(req.url)) return fail(404, 'Not found.');
       if (req.headers['content-type'] !== 'application/json') return fail(415, 'Expected JSON.');
       let raw = '';
       req.setEncoding('utf8');
@@ -53,13 +73,32 @@ export function buildServer({ getKey = localKey, request = fetch } = {}) {
         if (raw.length > 512) return fail(413, 'Request too large.');
       }
       let menu;
+      let payload;
       try {
-        const { lang, keys } = JSON.parse(raw);
+        payload = JSON.parse(raw);
+        const { lang, keys } = payload;
         menu = audit(lang, keys);
       } catch { return fail(400, 'Invalid menu.'); }
       const key = getKey();
       if (!key) return fail(503, 'Add SARVAM_API_KEY to .env, then press Generate voice again.');
       const { lang, prompt } = menu;
+      if (req.url === '/api/transcript') {
+        const clip = audio.get(prompt);
+        if (!clip || clip.id !== payload.clipId) return fail(409, 'Recording expired. Reload the page and generate the voice again.');
+        let job = transcripts.get(clip);
+        if (!job) {
+          job = transcribeClip(clip, key, request);
+          transcripts.set(clip, job);
+        }
+        try {
+          const transcript = await job;
+          if (transcript.error && transcripts.get(clip) === job) transcripts.delete(clip);
+          return send(transcript.error ? 502 : 200, transcript);
+        } catch (error) {
+          if (transcripts.get(clip) === job) transcripts.delete(clip);
+          throw error;
+        }
+      }
       if (audio.has(prompt)) return send(200, { ...audio.get(prompt), cached: true });
       const result = await request(endpoint, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
@@ -77,7 +116,7 @@ export function buildServer({ getKey = localKey, request = fetch } = {}) {
       if (wav.length <= 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') {
         return fail(502, 'The response did not contain WAV audio.');
       }
-      const clip = { model, lang, prompt, wav: wav.toString('base64'), createdAt: new Date().toISOString() };
+      const clip = { id: randomUUID(), model, lang, prompt, wav: wav.toString('base64'), createdAt: new Date().toISOString() };
       audio.set(prompt, clip);
       return send(200, { ...clip, cached: false });
     } catch (err) {

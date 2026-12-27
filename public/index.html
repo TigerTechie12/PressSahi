@@ -19,6 +19,8 @@
 <div class="controls"><button id="play"><span>▶</span> Generate voice</button><div id="wave" aria-hidden="true"></div><a id="save" hidden download="presssahi.wav">WAV ↓</a></div>
 <audio id="audio"></audio>
 <div id="message" role="status"></div>
+<button id="transcribe" class="secondary" hidden>Transcribe recording</button>
+<div id="transcript" role="status" hidden></div>
 </div>
 <div class="row"><h3>Announced keys</h3><button class="quiet" id="reset">↺ Reset example</button></div>
 <div id="fields"></div>
@@ -37,6 +39,6 @@
 <dialog id="guide"><form method="dialog"><div class="row"><h2>How it works</h2><button class="secondary">Close</button></div>
 <p><b>1. Compare the scripts.</b> Hindi and English use the same three destinations. Change an announced key to simulate a mistake.</p>
 <p><b>2. Hear the prompt.</b> Add your key to the local <code>.env</code> file. Generate voice sends the displayed script to Sarvam and uses credits. Replaying an unchanged prompt uses the server’s in-memory cache.</p>
-<p><b>3. Check the route.</b> Each caller presses the scripted key. The fixed switchboard determines where they land. No real calls are made. The checker does not transcribe the audio.</p>
+<p><b>3. Check the route.</b> Each caller presses the scripted key. Select Transcribe recording to hear back from Saaras in writing. Compare its words with the script while listening to the WAV. The routing score uses the written menu.</p>
 <p><b>4. Correct and retest.</b> Generate the updated audio separately. Export includes both current scripts, routing results and any current synthesis metadata.</p>
 </form></dialog></body></html>

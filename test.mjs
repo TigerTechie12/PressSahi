@@ -49,6 +49,39 @@ test('missing key blocks synthesis',async t=>{
   assert.equal((await post()).status,503);
 });
 
+test('transcribes the exact WAV, retries errors, and reuses the transcript', async t => {
+  const wav = Buffer.alloc(64, 7);
+  wav.write('RIFF'); wav.write('WAVE', 8);
+  let attempts = 0;
+  const { url, post } = await start(t, async (endpoint, init) => {
+    if (endpoint.endsWith('/text-to-speech')) return Response.json({ audios: [wav.toString('base64')] });
+    assert.equal(endpoint, 'https://api.sarvam.ai/speech-to-text');
+    assert.equal(init.headers['api-subscription-key'], 'test-only');
+    assert.equal(init.body.get('model'), 'saaras:v4');
+    assert.equal(init.body.get('mode'), 'transcribe');
+    assert.equal(init.body.get('language_code'), 'hi-IN');
+    assert.deepEqual(Buffer.from(await init.body.get('file').arrayBuffer()), wav);
+    attempts++;
+    if (attempts === 1) return new Response(null, { status: 429 });
+    if (attempts === 2) return Response.json({ transcript: ' ' });
+    return Response.json({ transcript: 'तीन दबाएँ।' });
+  });
+  const clip = await (await post()).json();
+  const transcribe = (clipId, keys = [3,2,3]) => fetch(url + '/api/transcript', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clipId, lang: 'hi', keys })
+  });
+  assert.equal((await transcribe('expired')).status, 409);
+  assert.equal((await transcribe(clip.id, [1,2,3])).status, 409);
+  assert.equal((await transcribe(clip.id)).status, 502);
+  assert.equal((await transcribe(clip.id)).status, 502);
+  const expected = { clipId: clip.id, model: 'saaras:v4', text: 'तीन दबाएँ।' };
+  for (const response of await Promise.all([transcribe(clip.id), transcribe(clip.id)])) {
+    assert.deepEqual(await response.json(), expected);
+  }
+  assert.equal(attempts, 3);
+});
+
 test('mock Bulbul request, WAV handling, replay cache and edits',async t=>{
   const seen=[];
   const wav=Buffer.alloc(52);
