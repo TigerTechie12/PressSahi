@@ -6,6 +6,7 @@ let lang = 'hi';
 const audio = $('audio');
 const clips = new Map();
 const corrections = [];
+const visibleCorrection = new Map();
 let pending;
 let audioURL;
 let configured = false;
@@ -23,7 +24,11 @@ routes.forEach((intent, i) => {
   label.textContent = intent;
   const select = document.createElement('select');
   for (const key of [1, 2, 3]) select.add(new Option('Key ' + key, key));
-  select.onchange = () => { menus[lang][i] = Number(select.value); render(); };
+  select.onchange = () => {
+    visibleCorrection.delete(lang);
+    menus[lang][i] = Number(select.value);
+    render();
+  };
   label.append(select);
   $('fields').append(label);
 });
@@ -106,6 +111,19 @@ function render() {
   $('finding').className = failures.length ? 'bad' : '';
   $('title').textContent = failures.length ? failures.length === 1 ? '1 misrouted call' : failures.length + ' misrouted calls' : 'All three routes match';
   $('detail').textContent = failures.length ? failures.map(c => c.intent + ' callers reach ' + c.destination + ' on ' + c.key + '. Use ' + c.expectedKey + ' instead.').join(' ') : 'Every announced key leads to the intended department.';
+  const correction = visibleCorrection.get(lang);
+  if (correction) {
+    const { before, after } = correction;
+    $('title').textContent = `Correct routes improved from ${before.passed}/${checks.length} to ${after.passed}/${checks.length}`;
+    $('detail').replaceChildren();
+    before.checks.forEach((previous, index) => {
+      if (previous.pass) return;
+      const updated = after.checks[index];
+      const line = document.createElement('span');
+      line.textContent = `${previous.intent} callers previously reached ${previous.destination} on key ${previous.key}. Now key ${updated.key} takes them to ${updated.destination}.`;
+      $('detail').append(line, document.createElement('br'));
+    });
+  }
   $('fix').disabled = !failures.length;
   $('fix').textContent = failures.length ? 'Correct script & retest →' : '✓ Script verified';
 }
@@ -113,12 +131,18 @@ function render() {
 for (const code of Object.keys(menus)) $(code).onclick = () => {
   if (lang !== code) { lang = code; render(); }
 };
-$('reset').onclick = () => { menus[lang] = [...examples[lang]]; render(); };
+$('reset').onclick = () => {
+  visibleCorrection.delete(lang);
+  menus[lang] = [...examples[lang]];
+  render();
+};
 $('fix').onclick = () => {
   const before = current();
   if (before.passed === before.checks.length) return;
   menus[lang] = before.checks.map(check => check.expectedKey);
-  corrections.push({ timestamp: new Date().toISOString(), before, after: current() });
+  const correction = { timestamp: new Date().toISOString(), before, after: current() };
+  corrections.push(correction);
+  visibleCorrection.set(lang, correction);
   render();
 };
 $('how').onclick = () => $('guide').showModal();
