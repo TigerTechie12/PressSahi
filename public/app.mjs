@@ -1,4 +1,4 @@
-import { audit, examples, routes } from './menu.mjs';
+import { audit, checkTranscript, examples, routes } from './menu.mjs';
 
 const $ = id => document.getElementById(id);
 const menus = structuredClone(examples);
@@ -72,6 +72,19 @@ function showTranscript(clip) {
   status.hidden = false;
   status.textContent = clip.transcript ? 'Saaras transcript · ' + clip.transcript.text :
     clip.transcribing ? 'Transcribing recording…' : clip.transcriptionError || 'Transcription uses Sarvam credits.';
+  if (clip.transcript) {
+    const heading = document.createElement('strong');
+    heading.textContent = 'Routes heard by Saaras';
+    status.append(document.createElement('br'), heading);
+    for (const check of clip.transcript.routes) {
+      const row = document.createElement('div');
+      row.textContent = check.status === 'review'
+        ? check.intent + ' · Unclear instruction. Listen to verify.'
+        : check.intent + ' · Key ' + check.key + ' → ' + check.destination +
+          (check.status === 'correct' ? ' (correct)' : ' (misrouted)');
+      status.append(row);
+    }
+  }
 }
 
 $('transcribe').onclick = async () => {
@@ -87,7 +100,7 @@ $('transcribe').onclick = async () => {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Transcription failed.');
     if (result.clipId !== clip.id) throw new Error('Recording changed. Retry transcription.');
-    clip.transcript = result;
+    clip.transcript = { ...result, routes: checkTranscript(clip.lang, result.text) };
   } catch (error) {
     clip.transcriptionError = error.message;
   } finally {

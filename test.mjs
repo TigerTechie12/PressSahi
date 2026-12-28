@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { audit, examples, routes } from './public/menu.mjs';
+import { audit, checkTranscript, examples, routes } from './public/menu.mjs';
 import { buildServer } from './server.mjs';
 
 test('seeded Hindi mismatch and clean English baseline', () => {
@@ -10,6 +10,27 @@ test('seeded Hindi mismatch and clean English baseline', () => {
   assert.equal(hi.checks[0].destination,'Sales');
   assert.match(hi.prompt,/रिफ़ंड के लिए तीन/);
   assert.equal(audit('en',examples.en).passed,3);
+});
+
+test('routes every supported transcript using only its words', () => {
+  for (const lang of ['en', 'hi']) for (let n = 0; n < 27; n++) {
+    const keys = [1, 3, 9].map(d => Math.floor(n / d) % 3 + 1);
+    const menu = audit(lang, keys);
+    const heard = checkTranscript(lang, menu.prompt);
+    assert.deepEqual(heard.map(row => row.key), keys);
+    assert.deepEqual(heard.map(row => row.status), menu.checks.map(row => row.pass ? 'correct' : 'misrouted'));
+  }
+  const heard = checkTranscript('hi', 'बिक्री के लिए ३ दबाएँ। रिफंड के लिए 3 दबाएं।');
+  assert.deepEqual(heard.map(row => row.status), ['misrouted', 'review', 'correct']);
+});
+
+test('unclear and contradictory instructions require listening', () => {
+  for (const line of ['', 'For refunds, press 1 or 3.', 'For refunds, do not press one.',
+    'For refunds, press one. For refunds, press two.', 'For refunds, press 12.']) {
+    const [refund] = checkTranscript('en', line);
+    assert.equal(refund.status, 'review');
+    assert.equal(refund.key, null);
+  }
 });
 
 test('all 54 script combinations route and repair correctly', () => {
