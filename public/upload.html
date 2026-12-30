@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test my recording · PressSahi</title><link rel="stylesheet" href="/style.css"><script type="module" src="/upload.mjs"></script></head>
+<body><header><nav><div class="brand">Press<span>Sahi</span></div><a class="navlink" href="/">Sample menu</a></nav></header>
+<main><div class="top"><div><h1>Test my recording</h1><p>Check the keys callers hear against your switchboard.</p></div></div>
+<div class="grid"><section><h2>Phone menu recording</h2>
+<label for="wav">PCM WAV · up to 30 seconds and 8 MiB</label><input id="wav" type="file" accept=".wav,audio/wav">
+<audio id="preview" controls hidden></audio>
+<label>Recording language <select id="lang"><option value="hi">Hindi</option><option value="en">English</option></select></label>
+<h3>Your switchboard</h3><p>Choose the department each key actually reaches.</p><div id="mapping"></div>
+<button id="run" class="primary" disabled>Test recording</button><p class="note">Testing sends this audio to Saaras and uses Sarvam credits.</p>
+<p id="status" role="status"></p></section><section><h2>Recording results</h2><p id="summary" aria-live="polite">Select a recording and run a test.</p>
+<div id="results"></div><details id="details" hidden><summary>Read transcript</summary><p id="text"></p></details>
+<button id="download" class="secondary" hidden>Export recording report</button></section></div></main></body></html>

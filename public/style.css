@@ -1,3 +1,7 @@
+.navlink{color:#4626a1;font-size:14px;font-weight:600;margin-right:12px}
+#wav,#preview{width:100%;margin:12px 0}#mapping label{margin-bottom:8px}#mapping select{width:auto}
+.primary{background:#5930ce;color:white;margin:12px 0}.replay{color:#432390;background:white;font-size:12px;padding:5px 9px}
+#results article{border-top:1px solid #ddd;padding:12px 0}#summary,#details,#download{margin:14px 0}#download[hidden]{display:none}
 #transcribe[hidden],#transcript[hidden]{display:none}
 #transcribe{margin-top:10px;color:#32196f}
 #transcript{margin-top:6px;font-size:14px;overflow-wrap:anywhere}

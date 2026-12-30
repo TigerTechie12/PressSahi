@@ -50,4 +50,25 @@ This separate live smoke test starts a temporary local server, requests one Hind
 
 ## Scope
 
+### Test your own recording
+
+Open **Test my recording** on the home page. Select a mono or stereo PCM WAV up to 30 seconds and 8 MiB. Pick Hindi or English and assign Refunds, Technical support and Sales once each across keys 1, 2 and 3. Click **Test recording** to submit the clip to Saaras. The local server forwards the audio in memory. New tests use API credits.
+
+The parser recognizes the short menu templates shown in the sample, including digit and number-word variants. For unfamiliar or ambiguous phrasing it asks for review. **Play phrase** appears when the recognized clause has a unique match in Saaras's word timings. You can always preview a valid uploaded WAV in the audio player. Changing the switchboard rechecks the current transcript locally. **Export recording report** saves the mapping, transcript, per-department results and available time ranges.
+
+### Manual test checklist
+
+| Test | Steps | Expected result |
+| --- | --- | --- |
+| Known Hindi mismatch | On the sample page select Hindi, reset the example, generate voice and download WAV. On the upload page choose that file and Hindi, leave the default mapping and click Test recording. | With the standard transcription, Refunds reaches Sales on key 3. Support and Sales are correct. |
+| Phrase replay | Click Play phrase beside Refunds, then beside Sales. Open Read transcript. | Each click plays the corresponding instruction and stops. The two buttons select different parts of the same recording even though both instructions say 3. |
+| Custom mapping | For that same upload change key 1 to Sales and then key 3 to Refunds. | During the duplicate assignment, the page asks for different departments. Once valid, Refunds is correct and Sales is misrouted. |
+| Export | Click Export recording report after changing the mapping. Open the downloaded JSON. | It contains the selected filename and language, the new mapping, transcript, findings and phrase times in seconds where available. |
+| Clean English menu | On the home page select English, reset the example, generate its WAV and download it. Upload that WAV, select English, restore the default mapping and run the test. | For the standard transcript, all three destinations are correct. Switching language or choosing a new file clears the previous findings. |
+| Missing instruction | Record a short English PCM WAV saying only “For refunds, press one.” Test it with the default mapping. | If Saaras recognizes that line, Refunds is correct. Technical support and Sales need review. |
+| File errors | Try a non-WAV file via the file picker's All files option, or a PCM WAV longer than 30 seconds. Then choose a valid short WAV. | The invalid upload shows a format or duration message. Selecting the valid replacement allows another test. |
+| Existing sample workflow | Go to Sample menu, select Hindi, reset, then Correct script & retest. Generate and transcribe the corrected menu. | The script improves from 2/3 to 3/3. The transcript can be reviewed and replayed independently. |
+
+Run `node --test` for offline regression coverage of the original simulator, upload validation, custom mapping and timing alignment.
+
 The current checker compares structured script keys with a fixed simulated IVR. The example error is intentional. Neither the score nor the screenshot proves that audio was generated or pronounced correctly. The app places no phone calls. Live speech generation requires a working API key and network access. Do not expose this local prototype on the public internet. Keep the key, local recordings and .env out of Git.

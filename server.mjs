@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { audit, languages } from './public/menu.mjs';
+import { uploadLimit, wavDuration } from './wav.mjs';
 
 const assets = new Map([
+  ['/upload', 'upload.html'], ['/upload.mjs', 'upload.mjs'], ['/evidence.mjs', 'evidence.mjs'],
   ['/', 'index.html'], ['/style.css', 'style.css'], ['/app.mjs', 'app.mjs'], ['/menu.mjs', 'menu.mjs']
 ]);
 const model = 'bulbul:v4-flash';
@@ -17,6 +19,7 @@ async function transcribeClip(clip, key, request) {
   form.set('language_code', languages[clip.lang]);
   form.set('model', 'saaras:v4');
   form.set('mode', 'transcribe');
+  form.set('timestamp_granularity', 'word');
   const response = await request('https://api.sarvam.ai/speech-to-text', {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
     headers: { 'api-subscription-key': key }, body: form
@@ -26,7 +29,11 @@ async function transcribeClip(clip, key, request) {
   if (typeof data.transcript !== 'string' || !data.transcript.trim()) {
     return { error: 'No speech was recognized. Listen to the recording or retry.' };
   }
-  return { clipId: clip.id, model: 'saaras:v4', text: data.transcript.trim() };
+  const words = Array.isArray(data.words) ? data.words.filter(word =>
+    typeof word?.text === 'string' && Number.isFinite(word.start) &&
+    Number.isFinite(word.end) && word.start >= 0 && word.end > word.start) : [];
+  return { clipId: clip.id, model: 'saaras:v4', text: data.transcript.trim(),
+    ...(words.length ? { words } : {}) };
 }
 
 export function localKey() {
@@ -63,6 +70,25 @@ export function buildServer({ getKey = localKey, request = fetch } = {}) {
       }
       if (req.method === 'GET' && req.url === '/api/status') {
         return send(200, { configured: Boolean(getKey()), model });
+      }
+      if (req.method === 'POST' && req.url === '/api/upload') {
+        if (req.headers['content-type'] !== 'audio/wav') return fail(415, 'Select a PCM WAV file.');
+        const lang = req.headers['x-menu-language'];
+        if (!Object.hasOwn(languages, lang)) return fail(400, 'Choose Hindi or English.');
+        const chunks = [];
+        let size = 0;
+        for await (const part of req) {
+          size += part.length;
+          if (size > uploadLimit) return fail(413, 'Use a WAV file under 8 MiB.');
+          chunks.push(part);
+        }
+        const bytes = Buffer.concat(chunks);
+        const duration = wavDuration(bytes);
+        if (!duration || duration > 30) return fail(400, 'Choose a PCM WAV recording up to 30 seconds long.');
+        const key = getKey();
+        if (!key) return fail(503, 'Add SARVAM_API_KEY to the local .env file and retry.');
+        const result = await transcribeClip({ id: randomUUID(), lang, wav: bytes.toString('base64') }, key, request);
+        return send(result.error ? 502 : 200, result);
       }
       if (req.method !== 'POST' || !['/api/voice', '/api/transcript'].includes(req.url)) return fail(404, 'Not found.');
       if (req.headers['content-type'] !== 'application/json') return fail(415, 'Expected JSON.');

@@ -1,4 +1,5 @@
 import { audit, checkTranscript, examples, routes } from './menu.mjs';
+import { addReplay, phraseRange } from './evidence.mjs';
 
 const $ = id => document.getElementById(id);
 const menus = structuredClone(examples);
@@ -83,6 +84,7 @@ function showTranscript(clip) {
         : check.intent + ' · Key ' + check.key + ' → ' + check.destination +
           (check.status === 'correct' ? ' (correct)' : ' (misrouted)');
       status.append(row);
+      addReplay(row, audio, phraseRange(check.phrase, clip.transcript.words));
     }
   }
 }
